@@ -16,7 +16,7 @@
 # The models (Apache-2.0) are downloaded from the Hugging Face Hub at pinned
 # revisions.
 onnxruntime==1.32.0
-# 1.x: OnnxTR 0.9.0 requires huggingface-hub < 2
+# 1.x, the version the baselines were made with (OnnxTR 0.10.0 also accepts 2.x)
 huggingface_hub==1.33.0
 PyYAML==6.0.4
 

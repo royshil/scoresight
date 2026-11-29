@@ -60,12 +60,12 @@ from ocr_eval._src import isolate_app_state
 from ocr_eval.engines import Engine, EngineUnavailable, Recognition
 from ocr_eval.fields import box_settings, whitelist
 
-# huggingface_hub 1.x: OnnxTR 0.9.0 requires < 2, and requirements-eval.txt
-# installs every engine's extras together
+# huggingface_hub 1.x, the version the baselines were made with (OnnxTR 0.10.0
+# also accepts 2.x; requirements-eval.txt installs every engine's extras together)
 REQUIREMENTS: list[str] = [
     "onnxruntime==1.32.0",
     "huggingface_hub==1.33.0",
-    "PyYAML==6.0.3",
+    "PyYAML==6.0.4",
 ]
 
 
