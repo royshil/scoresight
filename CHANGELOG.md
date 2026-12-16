@@ -8,6 +8,10 @@ Release tags are the bare version number (for example `0.1.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Video files play at their real speed.** Every video file was played at about 33 frames per second, whatever its own frame rate: a 25 fps recording ran about 1.3 times too fast and a 60 fps one at about half speed, and so did the clock read from it. A file now plays at its own frame rate.
+
 ## [0.5.0] - 2026-11-25
 
 ### Added
