@@ -8,6 +8,10 @@ Release tags are the bare version number (for example `0.1.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Remove leading zeros on a clock.** With **Remove leading zeros** on, a clock under a minute went out without its minutes: `0:45` as `:45` and `00:00` as `:00`. vMix and the other outputs showed a broken clock, and the game tracking never saw the clock reach 0:00, so the last period's end and the final went unnoticed. A zero right before the colon or the dot now stays: `00:45` becomes `0:45`, while `07` still becomes `7` ([#215](https://github.com/royshil/scoresight/issues/215)).
+
 ## [0.5.0] - 2026-11-25
 
 ### Added

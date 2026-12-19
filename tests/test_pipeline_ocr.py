@@ -424,6 +424,50 @@ def test_remove_leading_zeros_keeps_a_failed_read_empty(detector, make_target):
     assert result.text == "7"
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("7", "7"),
+        ("07", "7"),
+        ("007", "7"),
+        ("0", "0"),
+        ("00", "0"),
+        ("10", "10"),
+        ("100", "100"),
+        ("00:00", "0:00"),
+        ("0:45", "0:45"),
+        ("00:45", "0:45"),
+        ("05:30", "5:30"),
+        ("12:00", "12:00"),
+        ("05.3", "5.3"),
+        ("0.5", "0.5"),
+        ("0:09.8", "0:09.8"),
+        ("", ""),
+    ],
+)
+def test_remove_leading_zeros(text, expected):
+    assert tesseract.remove_leading_zeros(text) == expected
+
+
+def test_remove_leading_zeros_keeps_a_clock_readable(detector, make_target):
+    # Issue #215: on a Time box, "00:00" went out as ":00" and "0:45" as ":45",
+    # so the outputs showed a broken clock and the game never saw the period end.
+    from game_state import parse_clock
+
+    gray, rect = digits_frame()
+    box = make_target("Time", rect=rect, remove_leading_zeros=True)
+    for text, expected, seconds in [
+        ("05:30", "5:30", 330.0),
+        ("00:45", "0:45", 45.0),
+        ("0:45", "0:45", 45.0),
+        ("00:00", "0:00", 0.0),
+    ]:
+        detector.api.text = text
+        [result] = detector.detect_multi_text(binarize(gray), gray, [box])
+        assert (result.text, result.state) == (expected, SUCCESS)
+        assert parse_clock(result.text) == seconds
+
+
 def test_shot_clock_reads_its_last_ten_seconds(detector, make_target):
     # A shot clock shows 9, 8, ... 0 without a leading zero; its default
     # format (Shotclock 0-39) once took exactly two digits, so those readings

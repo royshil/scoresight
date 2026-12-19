@@ -100,6 +100,17 @@ def add_ordinal_indicator(text):
         return text + "th"
 
 
+# the zeros at the start that another digit follows
+_LEADING_ZEROS = re.compile(r"^0+(?=[0-9])")
+
+
+def remove_leading_zeros(text: str) -> str:
+    """07 -> 7, 00 -> 0, and on a clock 00:00 -> 0:00 and 05.3 -> 5.3: a zero
+    right before a colon or a dot stays (issue #215: 0:45 went out as :45,
+    which neither the outputs nor the game could use)."""
+    return _LEADING_ZEROS.sub("", text)
+
+
 # digits with separators between them (2:38, 23.6, 1:22.45)
 _DIGITS_AND_SEPARATORS = re.compile(r"[0-9]+(?:[:.][0-9]+)*")
 
@@ -1024,8 +1035,8 @@ class TextDetector:
             # only accepted reads go into the smoothing history
             text = rect.ocrResultPerCharacterSmoother.get_smoothed_result(text) or ""
         if settings.get("remove_leading_zeros") and text != "":
-            # remove leading zeros ("00" -> "0"); a failed read stays empty
-            text = text.lstrip("0") or "0"
+            # "00" -> "0", "00:45" -> "0:45"; a failed read stays empty
+            text = remove_leading_zeros(text)
         if settings.get("ordinal_indicator"):
             # add ordinal indicator
             text = add_ordinal_indicator(text)
