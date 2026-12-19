@@ -65,7 +65,7 @@ from ocr_eval.fields import box_settings, whitelist
 REQUIREMENTS: list[str] = [
     "onnxruntime==1.32.0",
     "huggingface_hub==1.33.0",
-    "PyYAML==6.0.4",
+    "PyYAML==6.0.5",
 ]
 
 
