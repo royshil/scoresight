@@ -18,7 +18,7 @@
 onnxruntime==1.32.0
 # 1.x, the version the baselines were made with (OnnxTR 0.10.0 also accepts 2.x)
 huggingface_hub==1.33.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 
 # --- OnnxTR: docTR's PARSeq, ViTSTR, CRNN and VIPTR (engines/onnxtr.py) ---
 # Models are downloaded from OnnxTR's GitHub releases into ~/.cache/onnxtr.
