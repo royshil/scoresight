@@ -9,12 +9,13 @@ from cyndilib.metadata_frame import MetadataRecvFrame
 
 # None of their names are used here. They were star-imported, probably so that
 # PyInstaller (which can't see imports made from cyndilib's compiled code)
-# bundles these submodules; keep them as plain imports for that.
+# bundles these submodules; keep them as plain imports for that (the spec also
+# collects every cyndilib submodule). cyndilib 0.1.4 no longer builds
+# cyndilib.wrapper.ndi_send as a module (only its Cython declarations remain).
 import cyndilib.locks  # noqa: F401
 import cyndilib.buffertypes  # noqa: F401
 import cyndilib.send_frame_status  # noqa: F401
 import cyndilib.callback  # noqa: F401
-import cyndilib.wrapper.ndi_send  # noqa: F401
 import numpy as np
 
 from base_video_capture import BaseVideoCapture
