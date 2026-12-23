@@ -977,6 +977,97 @@ def test_video_file_at_one_detection_per_second(
     assert storage.data_subscribers == {}
 
 
+# --- playback speed: a video file plays at its own frame rate -------------------------------
+
+
+class RatedCapture(FakeCapture):
+    """Reports a frame rate, and takes `read_s` of the fake clock per frame."""
+
+    def __init__(self, fps, clock, read_s=0.0):
+        super().__init__()
+        self.fps = fps
+        self.clock = clock
+        self.read_s = read_s
+
+    def get(self, prop):
+        return self.fps if prop == cv2.CAP_PROP_FPS else 0.0
+
+    def read(self):
+        self.clock.now += self.read_s
+        return super().read()
+
+
+@pytest.fixture
+def play(make_thread, monkeypatch):
+    """play(fps, ...) runs the capture loop on the fake clock and returns the
+    thread, its capture and frames(seconds): the frames read in that time."""
+
+    def _play(fps, camera_type=CameraInfo.CameraType.FILE, read_s=0.0, oversleep_s=0.0):
+        thread = make_thread(camera_type=camera_type)
+        clock = thread._clock
+        capture = RatedCapture(fps, clock, read_s)
+        thread._create_video_capture = lambda: capture
+
+        def sleep(seconds):
+            clock.now += seconds + oversleep_s
+
+        monkeypatch.setattr(camera_thread.time, "sleep", sleep)
+        assert thread.connect_video_capture()
+
+        def frames(seconds):
+            reads, end = capture.reads, clock() + seconds
+            while clock() < end:
+                thread.run_once()
+            return capture.reads - reads
+
+        return thread, capture, frames
+
+    return _play
+
+
+@pytest.mark.parametrize("fps", [10, 25, 30000 / 1001, 50, 60])
+def test_a_video_file_plays_at_its_own_frame_rate(play, fps):
+    _, _, frames = play(fps)
+    assert frames(10) == pytest.approx(10 * fps, abs=1)
+
+
+def test_slow_reads_and_long_sleeps_do_not_slow_a_video_file_down(play):
+    _, _, frames = play(25, read_s=0.010, oversleep_s=0.002)
+    assert frames(10) == pytest.approx(250, abs=1)
+
+
+def test_a_video_file_catches_up_a_short_delay_but_not_a_long_one(play):
+    thread, _, frames = play(25)
+    frames(1)
+    thread._clock.now += 0.4
+    assert frames(1) == pytest.approx(25 + 10, abs=1)
+    thread._clock.now += 60
+    assert frames(1) == pytest.approx(25, abs=1)
+
+
+@pytest.mark.parametrize("fps", [0, 300, 1000])
+def test_a_video_file_without_a_frame_rate_plays_at_the_loops_rate(play, fps):
+    # 1000 is what some WebM and MKV files report when their rate is unknown
+    thread, _, frames = play(fps)
+    assert thread.nominal_fps is None
+    assert frames(3) == pytest.approx(100, abs=1)
+
+
+def test_a_video_file_at_the_highest_plausible_frame_rate_plays_at_it(play):
+    thread, _, frames = play(camera_thread.MAX_FILE_FPS)
+    assert thread.nominal_fps == camera_thread.MAX_FILE_FPS
+    assert frames(1) == pytest.approx(camera_thread.MAX_FILE_FPS, abs=1)
+
+
+@pytest.mark.parametrize("fps", [25, 60])
+def test_a_live_source_is_only_capped(play, fps):
+    # a camera waits for its frames in read(): waiting here as well would read
+    # it late
+    thread, _, frames = play(fps, camera_type=CameraInfo.CameraType.OPENCV)
+    assert frames(3) == pytest.approx(100, abs=1)
+    assert thread.nominal_fps == pytest.approx(min(fps, 1000 / 30))
+
+
 # --- the OCR worker: a slow OCR doesn't hold up the capture ----------------------------
 
 

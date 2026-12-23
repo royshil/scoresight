@@ -69,6 +69,15 @@ STOP_TIMEOUT_MS = 3000
 # A frame processing error that repeats on every frame is reported at most this often.
 ERROR_REPORT_INTERVAL_S = 5.0
 
+# How late a video file's frame may be and still be caught up. A longer delay
+# (the computer slept) is not made up: the file goes on from where it is.
+MAX_FILE_LAG_S = 1.0
+
+# A video file that reports a higher frame rate than this reports a wrong one
+# (some WebM and MKV files say 1000 when their rate is unknown): it plays at the
+# capture loop's rate, as a file without a frame rate does.
+MAX_FILE_FPS = 240.0
+
 # How long stopping the capture waits for the OCR cycle in progress.
 OCR_STOP_TIMEOUT_S = 2.0
 
@@ -576,9 +585,12 @@ class TimerThread(QThread):
         self.speed = 1
         # (width, height) of the last frame read from the source
         self.frame_size = (0, 0)
-        # the source's own frame rate (capped at what the loop reads), None if
-        # it doesn't tell: the window compares fps with it
+        # the source's own frame rate (a live source's is capped at what the
+        # loop reads), None if it doesn't tell: the window compares fps with it,
+        # and a video file plays at it
         self.nominal_fps: float | None = None
+        # when the next frame of a video file is due, on _clock
+        self._next_file_frame_at: float | None = None
         # While new four-corner points are picked the preview shows the picture
         # without the four-corner correction (the corners are clicked on it).
         # The OCR keeps reading the corrected picture until the new correction
@@ -732,19 +744,23 @@ class TimerThread(QThread):
             return False
 
         self.nominal_fps = self._read_nominal_fps()
+        self._next_file_frame_at = None
         return True
 
     def _read_nominal_fps(self) -> float | None:
         """The frame rate the source reports (a camera's mode, a file's or a
-        stream's rate), capped at the capture loop's own rate; None if it
-        reports none or a bogus one (screen captures and NDI report 0, some
-        streams 90000)."""
+        stream's rate), capped at the capture loop's own rate, except for a
+        file, which sets the loop's rate; None if it reports none or a bogus
+        one (screen captures and NDI report 0, some streams 90000, some files
+        1000: over MAX_FILE_FPS for a file)."""
         try:
             fps = float(self.video_capture.get(cv2.CAP_PROP_FPS))
         except Exception:
             return None
         if not math.isfinite(fps) or fps <= 0 or fps > 1000:
             return None
+        if self.camera_info.type == CameraInfo.CameraType.FILE:
+            return fps if fps <= MAX_FILE_FPS else None
         return min(fps, 1000.0 / self.frame_interval)
 
     def previewShown(self):
@@ -1200,12 +1216,30 @@ class TimerThread(QThread):
         return frame_rgb
 
     def sleep_fps_target(self):
-        # cap the loop at about 1000 / frame_interval iterations per second
+        """Wait until the next frame is due. A video file delivers its frames as
+        fast as they are read, so it is played at its own frame rate. Live
+        sources wait for their frames themselves: the loop only caps them at
+        about 1000 / frame_interval iterations per second."""
         if self._iteration_start is None:
             return
-        time_diff_ms = (self._clock() - self._iteration_start) * 1000.0
-        if time_diff_ms < self.frame_interval:
-            time.sleep((self.frame_interval - time_diff_ms) / 1000.0)
+        if self.camera_info.type == CameraInfo.CameraType.FILE and self.nominal_fps:
+            wait_s = self._file_frame_wait_s(self.nominal_fps)
+        else:
+            elapsed_s = self._clock() - self._iteration_start
+            wait_s = self.frame_interval / 1000.0 - elapsed_s
+        if wait_s > 0:
+            time.sleep(wait_s)
+
+    def _file_frame_wait_s(self, fps: float) -> float:
+        """Seconds until the file's next frame is due. Counted from the time the
+        last one was due, not from when it was read, so that late frames and
+        sleeps that run long don't add up."""
+        now = self._clock()
+        last = self._next_file_frame_at
+        if last is None or now - last > MAX_FILE_LAG_S:
+            last = self._iteration_start
+        self._next_file_frame_at = last + 1.0 / fps
+        return self._next_file_frame_at - now
 
     def toggleStabilization(self, state):
         self.stabilizationEnabled = state
