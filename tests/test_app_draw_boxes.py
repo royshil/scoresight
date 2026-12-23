@@ -299,6 +299,103 @@ def test_a_drag_selects_and_moves_boxes_as_before(viewer, memory_storage, make_t
     assert memory_storage.find_item_by_name("Home Score").x() > 100
 
 
+# --- resizing a box: the edges are easy to grab (issue #214) ----------------------
+
+BOX = QRectF(100, 100, 200, 120)  # 125 x 75 on screen at the fitted zoom
+
+
+def stored_box(memory_storage):
+    item = memory_storage.find_item_by_name("Home Score")
+    return QRectF(item.x(), item.y(), item.width(), item.height())
+
+
+@pytest.fixture
+def boxed(viewer, memory_storage, make_target):
+    memory_storage.add_item(make_target("Home Score", rect=BOX.getRect()))
+    return viewer
+
+
+@pytest.mark.parametrize("offset", [-7, -3, 3, 7])
+def test_the_selected_box_resizes_from_either_side_of_its_edge(
+    boxed, memory_storage, offset
+):
+    # within 8 screen pixels of the right edge, inside (-) or outside (+)
+    boxed.selectBox("Home Score")
+    edge = on_screen(boxed, BOX)
+    y = edge.center().y()
+    drag(boxed, (edge.right() + offset, y), (edge.right() + offset + 40, y))
+    rect = stored_box(memory_storage)
+    assert rect.left() == pytest.approx(BOX.left(), abs=1)
+    assert rect.width() == pytest.approx(BOX.width() + 40 / boxed.zoomLevel(), abs=3)
+    assert rect.height() == pytest.approx(BOX.height(), abs=1)
+    # it stays selected
+    assert None not in boxed.selected
+
+
+def test_the_selected_box_resizes_from_just_outside_a_corner(boxed, memory_storage):
+    boxed.selectBox("Home Score")
+    corner = on_screen(boxed, BOX).topLeft()
+    drag(boxed, (corner.x() - 5, corner.y() - 5), (corner.x() - 25, corner.y() - 15))
+    rect = stored_box(memory_storage)
+    assert rect.right() == pytest.approx(BOX.right(), abs=1)
+    assert rect.bottom() == pytest.approx(BOX.bottom(), abs=1)
+    assert rect.left() == pytest.approx(BOX.left() - 20 / boxed.zoomLevel(), abs=3)
+    assert rect.top() == pytest.approx(BOX.top() - 10 / boxed.zoomLevel(), abs=3)
+
+
+def test_outside_a_box_that_is_not_selected_is_the_picture(boxed, memory_storage):
+    edge = on_screen(boxed, BOX)
+    y = edge.center().y()
+    drag(boxed, (edge.right() + 5, y), (edge.right() + 45, y))
+    assert stored_box(memory_storage) == BOX
+    assert boxed.selected == [None]
+
+
+def test_a_box_that_is_not_selected_resizes_from_inside_its_edge(boxed, memory_storage):
+    edge = on_screen(boxed, BOX)
+    y = edge.center().y()
+    drag(boxed, (edge.right() - 6, y), (edge.right() + 34, y))
+    assert stored_box(memory_storage).width() > BOX.width() + 40
+    assert boxed.selected[-1] == "Home Score"
+
+
+def test_a_small_box_keeps_a_middle_that_moves_it(viewer, memory_storage, make_target):
+    # 8 x 8 screen pixels: grabbing 5 px (before) or 8 px from each edge
+    # would leave no middle
+    small = QRectF(100, 100, 8 / viewer.zoomLevel(), 8 / viewer.zoomLevel())
+    memory_storage.add_item(make_target("Home Score", rect=small.getRect()))
+    viewer.selectBox("Home Score")
+    middle = on_screen(viewer, small).center()
+    drag(viewer, (middle.x(), middle.y()), (middle.x() + 40, middle.y()))
+    rect = stored_box(memory_storage)
+    assert rect.size() == small.size()
+    assert rect.x() > small.x() + 40
+
+
+def test_the_grab_area_outside_is_the_same_on_screen_at_any_zoom(boxed):
+    from resizable_rect import EDGE_GRAB_PX
+
+    boxed.selectBox("Home Score")
+    [item] = boxed.boxItems()
+    assert item.grabOutside == pytest.approx(EDGE_GRAB_PX / boxed.zoomLevel())
+    assert boxed.zoomBy(2.0)
+    assert item.grabOutside == pytest.approx(EDGE_GRAB_PX / boxed.zoomLevel())
+    boxed.selectBox(None)
+    assert item.grabOutside == 0
+
+
+def test_the_cursor_says_resize_just_outside_the_selected_box(boxed):
+    boxed.selectBox("Home Score")
+    [item] = boxed.boxItems()
+    edge = on_screen(boxed, BOX)
+    point = QPoint(edge.right() + 5, edge.center().y())
+    mouse(boxed, QEvent.Type.MouseMove, point, NO_BUTTON, NO_BUTTON)
+    assert item.cursor().shape() == Qt.CursorShape.SizeHorCursor
+    point = QPoint(edge.center().x(), edge.center().y())
+    mouse(boxed, QEvent.Type.MouseMove, point, NO_BUTTON, NO_BUTTON)
+    assert item.cursor().shape() == Qt.CursorShape.OpenHandCursor
+
+
 def test_alt_drag_draws_the_selected_box_again(viewer, memory_storage, make_target):
     recorded = signals(viewer)
     memory_storage.add_item(make_target("Home Score", rect=(100, 100, 200, 120)))

@@ -285,6 +285,7 @@ class ImageViewer(CameraView):
         self.detectionTargetsStorage.data_changed.connect(self.detectionTargetsChanged)
         self.timerThread.ocr_result_signal.connect(self.ocrResult)
         self.zoom_changed.connect(self.layoutLabels)
+        self.zoom_changed.connect(self.updateGrabAreas)
         self.viewport().setAttribute(Qt.WidgetAttribute.WA_AcceptTouchEvents, False)
         stored_corners = fetch_data("scoresight.json", "four_corners")
         if stored_corners:
@@ -313,6 +314,12 @@ class ImageViewer(CameraView):
             return
         self.fitPicture()
         self.detectionTargetsChanged()
+
+    def updateGrabAreas(self, *_):
+        """The selected box takes presses a few screen pixels outside its
+        edges: as many picture pixels as that is at this zoom."""
+        for item in self.boxItems():
+            item.updateGrabArea()
 
     def boxItems(self) -> list[ResizableRectWithNameTypeAndResult]:
         return [
@@ -899,9 +906,12 @@ class ImageViewer(CameraView):
                 # the field stays selected, to be placed
                 event.accept()
                 return
-        # deselect all the boxes
-        self.selectBox(None)
-        self.itemSelectedCallback(None)
+        pressed = self.boxAt(position)
+        if pressed is None or pressed.name != self.selectedBoxName:
+            # deselect all the boxes (a press on one selects it). The selected
+            # box stays selected: a press just outside its edge resizes it.
+            self.selectBox(None)
+            self.itemSelectedCallback(None)
         super().mousePressEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent | None) -> None:

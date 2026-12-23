@@ -8,6 +8,10 @@ Release tags are the bare version number (for example `0.1.0`).
 
 ## [Unreleased]
 
+### Changed
+
+- **Boxes are easier to resize.** An edge or a corner now takes a press up to 8 screen pixels from it, inside the box or, for the selected box, outside it: with a trackpad, the 5 pixels inside the box were hard to hit. A small box keeps a middle to move it by, and an edge no longer jumps to the pointer when the drag starts ([#214](https://github.com/royshil/scoresight/discussions/214)).
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed
