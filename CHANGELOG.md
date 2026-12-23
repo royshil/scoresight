@@ -8,11 +8,16 @@ Release tags are the bare version number (for example `0.1.0`).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
 ### Fixed
 
 - **Video files play at their real speed.** Every video file was played at about 33 frames per second, whatever its own frame rate: a 25 fps recording ran about 1.3 times too fast and a 60 fps one at about half speed, and so did the clock read from it. A file now plays at its own frame rate.
-
 - **Remove leading zeros on a clock.** With **Remove leading zeros** on, a clock under a minute went out without its minutes: `0:45` as `:45` and `00:00` as `:00`. vMix and the other outputs showed a broken clock, and the game tracking never saw the clock reach 0:00, so the last period's end and the final went unnoticed. A zero right before the colon or the dot now stays: `00:45` becomes `0:45`, while `07` still becomes `7` ([#215](https://github.com/royshil/scoresight/issues/215)).
+
+### Changed
+
+- Updated PySide6 to 6.12.1, cyndilib (NDI) to 0.1.4, FastAPI, uvicorn, platformdirs and cryptography, and on macOS pyobjc to 13.1.
 
 ## [0.5.0] - 2026-11-25
 
@@ -1184,7 +1189,8 @@ end to end on every platform before it ships. Highlights:
 
 - First open-source release of ScoreSight.
 
-[Unreleased]: https://github.com/royshil/scoresight/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/royshil/scoresight/compare/0.5.1...HEAD
+[0.5.1]: https://github.com/royshil/scoresight/compare/0.5.0...0.5.1
 [0.5.0]: https://github.com/royshil/scoresight/compare/0.4.4...0.5.0
 [0.4.4]: https://github.com/royshil/scoresight/compare/0.4.3...0.4.4
 [0.4.3]: https://github.com/royshil/scoresight/compare/0.4.2...0.4.3
