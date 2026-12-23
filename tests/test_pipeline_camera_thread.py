@@ -1045,10 +1045,18 @@ def test_a_video_file_catches_up_a_short_delay_but_not_a_long_one(play):
     assert frames(1) == pytest.approx(25, abs=1)
 
 
-def test_a_video_file_without_a_frame_rate_plays_at_the_loops_rate(play):
-    thread, _, frames = play(0)
+@pytest.mark.parametrize("fps", [0, 300, 1000])
+def test_a_video_file_without_a_frame_rate_plays_at_the_loops_rate(play, fps):
+    # 1000 is what some WebM and MKV files report when their rate is unknown
+    thread, _, frames = play(fps)
     assert thread.nominal_fps is None
     assert frames(3) == pytest.approx(100, abs=1)
+
+
+def test_a_video_file_at_the_highest_plausible_frame_rate_plays_at_it(play):
+    thread, _, frames = play(camera_thread.MAX_FILE_FPS)
+    assert thread.nominal_fps == camera_thread.MAX_FILE_FPS
+    assert frames(1) == pytest.approx(camera_thread.MAX_FILE_FPS, abs=1)
 
 
 @pytest.mark.parametrize("fps", [25, 60])

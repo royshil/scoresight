@@ -73,6 +73,11 @@ ERROR_REPORT_INTERVAL_S = 5.0
 # (the computer slept) is not made up: the file goes on from where it is.
 MAX_FILE_LAG_S = 1.0
 
+# A video file that reports a higher frame rate than this reports a wrong one
+# (some WebM and MKV files say 1000 when their rate is unknown): it plays at the
+# capture loop's rate, as a file without a frame rate does.
+MAX_FILE_FPS = 240.0
+
 # How long stopping the capture waits for the OCR cycle in progress.
 OCR_STOP_TIMEOUT_S = 2.0
 
@@ -746,7 +751,8 @@ class TimerThread(QThread):
         """The frame rate the source reports (a camera's mode, a file's or a
         stream's rate), capped at the capture loop's own rate, except for a
         file, which sets the loop's rate; None if it reports none or a bogus
-        one (screen captures and NDI report 0, some streams 90000)."""
+        one (screen captures and NDI report 0, some streams 90000, some files
+        1000: over MAX_FILE_FPS for a file)."""
         try:
             fps = float(self.video_capture.get(cv2.CAP_PROP_FPS))
         except Exception:
@@ -754,7 +760,7 @@ class TimerThread(QThread):
         if not math.isfinite(fps) or fps <= 0 or fps > 1000:
             return None
         if self.camera_info.type == CameraInfo.CameraType.FILE:
-            return fps
+            return fps if fps <= MAX_FILE_FPS else None
         return min(fps, 1000.0 / self.frame_interval)
 
     def previewShown(self):
