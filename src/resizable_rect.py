@@ -17,6 +17,7 @@ from PySide6.QtGui import (
     QFontMetricsF,
     QGuiApplication,
     QPainter,
+    QPainterPath,
     QPalette,
     QPen,
 )
@@ -61,8 +62,12 @@ LABEL_PADDING_PX = 5
 LABEL_MAX_NAME_PX = 150
 LABEL_MAX_VALUE_PX = 110
 HANDLE_PX = 8
-# a press this close to a box's edge resizes it
-EDGE_GRAB_PX = 5
+# a press this close to a box's edge resizes it: inside the box, and outside
+# the selected one (issue #214: 5 px inside only was hard to hit with a trackpad)
+EDGE_GRAB_PX = 8
+# inside, at most this part of the box's width (height), so that a small box
+# keeps a middle to move it by
+EDGE_GRAB_MAX_PART = 0.25
 
 # Label placements, relative to the box
 LABEL_BELOW_LEFT = "below-left"
@@ -171,17 +176,22 @@ class ResizableRect(QGraphicsRectItem):
         return EDGE_GRAB_PX / view_scale(self)
 
     def getEdges(self, pos):
+        """The edges a press at pos (item units) grabs: within edgeMargin() of
+        them, inside the box (at most EDGE_GRAB_MAX_PART of its size) or
+        outside it. None in the middle, which moves the box."""
         rect = self.rect()
-        border = self.edgeMargin()
+        margin = self.edgeMargin()
+        border_x = min(margin, rect.width() * EDGE_GRAB_MAX_PART)
+        border_y = min(margin, rect.height() * EDGE_GRAB_MAX_PART)
 
         edge = None
-        if pos.x() < rect.x() + border:
+        if pos.x() < rect.x() + border_x:
             edge = edge | Qt.Edge.LeftEdge if edge else Qt.Edge.LeftEdge
-        elif pos.x() > rect.right() - border:
+        elif pos.x() > rect.right() - border_x:
             edge = edge | Qt.Edge.RightEdge if edge else Qt.Edge.RightEdge
-        if pos.y() < rect.y() + border:
+        if pos.y() < rect.y() + border_y:
             edge = edge | Qt.Edge.TopEdge if edge else Qt.Edge.TopEdge
-        elif pos.y() > rect.bottom() - border:
+        elif pos.y() > rect.bottom() - border_y:
             edge = edge | Qt.Edge.BottomEdge if edge else Qt.Edge.BottomEdge
 
         return edge
@@ -190,6 +200,9 @@ class ResizableRect(QGraphicsRectItem):
         if event.button() == Qt.MouseButton.LeftButton:
             self.selected_edge = self.getEdges(event.pos())
             self.offset = QPointF()
+            # the right and bottom edges move by as much as the mouse, from
+            # wherever in the grab area it was pressed
+            self.pressRect = QRectF(self.rect())
         else:
             self.selected_edge = None
         super().mousePressEvent(event)
@@ -222,7 +235,7 @@ class ResizableRect(QGraphicsRectItem):
                     pos_delta.setX(offset)
                     rect.adjust(-offset, 0, offset, 0)
                 else:
-                    rect.setWidth(max(border, event.pos().x() - rect.x()))
+                    rect.setWidth(max(border, self.pressRect.width() + mouse_delta.x()))
 
             if self.selected_edge & Qt.Edge.TopEdge:
                 # similarly to what done for LeftEdge, but for the height
@@ -245,7 +258,9 @@ class ResizableRect(QGraphicsRectItem):
                     pos_delta.setY(offset)
                     rect.adjust(0, -offset, 0, offset)
                 else:
-                    rect.setHeight(max(border, event.pos().y() - rect.y()))
+                    rect.setHeight(
+                        max(border, self.pressRect.height() + mouse_delta.y())
+                    )
 
             if rect != self.rect():
                 self.setRect(rect)
@@ -562,6 +577,10 @@ class ResizableRectWithNameTypeAndResult(ResizableRect):
         self.add_button = None
         self.setupAddButton()
 
+        # how far outside the box a press still grabs an edge (item units):
+        # edgeMargin() while selected, else 0 (updateGrabArea)
+        self.grabOutside = 0.0
+
         self.cornerBoxes: list[QGraphicsRectItem] = []
         self.setupCornerBoxes()
         self.updateCornerBoxes()
@@ -605,6 +624,33 @@ class ResizableRectWithNameTypeAndResult(ResizableRect):
         self.cornerBoxes[1].setPos(rect.topRight())
         self.cornerBoxes[2].setPos(rect.bottomLeft())
         self.cornerBoxes[3].setPos(rect.bottomRight())
+
+    # --- the area that takes the mouse ---------------------------------------------
+
+    def updateGrabArea(self):
+        """The selected box also takes presses just outside its edges, to
+        resize it: about EDGE_GRAB_PX on screen. Call it when the selection or
+        the zoom changes."""
+        outside = self.edgeMargin() if self.selected else 0.0
+        if outside != self.grabOutside:
+            self.prepareGeometryChange()
+            self.grabOutside = outside
+
+    def shape(self) -> QPainterPath:
+        if not self.grabOutside:
+            return super().shape()
+        margin = self.grabOutside
+        path = QPainterPath()
+        path.addRect(self.rect().adjusted(-margin, -margin, margin, margin))
+        return path
+
+    def boundingRect(self) -> QRectF:
+        margin = self.grabOutside
+        return (
+            super()
+            .boundingRect()
+            .united(self.rect().adjusted(-margin, -margin, margin, margin))
+        )
 
     # --- drawing -----------------------------------------------------------------
 
@@ -681,6 +727,7 @@ class ResizableRectWithNameTypeAndResult(ResizableRect):
         if selected != self.selected:
             self.selected = selected
             self.update()
+        self.updateGrabArea()
         self.updateVisibility()
 
     def getRect(self):

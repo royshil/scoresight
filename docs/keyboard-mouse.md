@@ -19,7 +19,7 @@ description: "All mouse and keyboard controls in ScoreSight's viewer, field list
 | Place the selected field's box at a point | **Double-click** the picture: the box, at its default size, is centred there |
 | Select a box | **Left-click** the box (also while a field without a box is selected) |
 | Move a box | **Left-drag** the box |
-| Resize a box | **Left-drag** an edge or a corner handle of the selected box |
+| Resize a box | **Left-drag** near an edge or a corner: just inside the box, or just outside the selected box |
 | Draw the selected box again | **Alt + left-drag** (**⌥ Option + drag** on macOS) on the picture |
 | The box's actions | **Right-click** the box: Remove from picture, Rename..., Hold value... (and Release held value), Zoom to box |
 | Take the selected box off the picture | **Del** (**Backspace** on a Mac) while the viewer has the keyboard; asks first if you changed its settings |
