@@ -120,6 +120,54 @@ def test_cadence_sets_the_ocr_rate(make_thread, make_target, cadence):
     assert len(thread.previews) == pytest.approx(4, abs=1)
 
 
+def jittery_frames(thread, seconds, fps=30, jitter_s=0.004, start=1000.0):
+    """Frames 1/fps apart, alternately jitter_s early and late, as a capture
+    card or a virtual camera delivers them."""
+    frame = color_frame()
+    for i in range(int(seconds * fps)):
+        thread._clock.now = start + i / fps + (jitter_s if i % 2 else -jitter_s)
+        thread.process_frame(frame)
+
+
+@pytest.mark.parametrize(
+    "fps, cadence", [(30, 15), (30, 10), (30, 30), (25, 12.5), (60, 20)]
+)
+def test_the_cadence_is_kept_on_a_jittery_source(
+    make_thread, make_target, fps, cadence
+):
+    # issue #210: 15/s on a 30 fps source gave 10 to 15/s, a frame that came
+    # a little early waiting for the next one
+    thread = make_thread(cadence=cadence)
+    thread.detectionTargetsStorage.add_item(make_target("Home Score"))
+    jittery_frames(thread, 10, fps=fps)
+    assert len(thread.results) == pytest.approx(10 * cadence, abs=1)
+    assert thread.ups == pytest.approx(cadence, rel=0.1)
+
+
+def test_a_cadence_above_the_frame_rate_reads_every_frame(make_thread, make_target):
+    thread = make_thread(cadence=30)
+    thread.detectionTargetsStorage.add_item(make_target("Home Score"))
+    jittery_frames(thread, 10, fps=20)
+    assert len(thread.results) == 10 * 20
+
+
+def test_detections_lost_in_a_pause_are_not_made_up_in_a_burst(
+    make_thread, make_target
+):
+    thread = make_thread(cadence=10)
+    thread.detectionTargetsStorage.add_item(make_target("Home Score"))
+    read_at = []
+    thread.ocr_result_signal.connect(lambda _: read_at.append(thread._clock.now))
+    jittery_frames(thread, 2)
+    # the source pauses for 2 s (or the OCR was busy), then goes on
+    jittery_frames(thread, 2, start=1004.0)
+    after = [t for t in read_at if t >= 1004.0 - 0.01]
+    assert len(after) == pytest.approx(2 * 10, abs=1)
+    # 100 ms apart, give or take a frame: no catching up
+    gaps = [b - a for a, b in zip(after, after[1:])]
+    assert min(gaps) >= 0.1 - 1 / 30 - 0.01
+
+
 def test_preview_does_not_wait_for_the_ocr_cadence(make_thread, make_target):
     thread = make_thread(cadence=0.1)  # one detection every 10 s
     thread.detectionTargetsStorage.add_item(make_target("Home Score"))

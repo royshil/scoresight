@@ -609,6 +609,8 @@ class TimerThread(QThread):
         self.latest_picture = None
         self.last_frame_timestamp = None
         self.last_update_timestamp = None
+        # when the last detection was due (_detection_due), on _clock
+        self._detection_slot: float | None = None
         self.last_emit_time = None
         # Whether the viewer showed the last preview (previewShown): None until
         # it first says so (no viewer, e.g. in tests: previews aren't held),
@@ -927,10 +929,7 @@ class TimerThread(QThread):
         # check that enough time has passed since the last update and preview,
         # and that the OCR is free to take this frame
         worker = self._ocr_worker
-        update_due = (
-            self.last_update_timestamp is None
-            or (now - self.last_update_timestamp) * 1000.0 >= self.update_frame_interval
-        ) and (worker is None or worker.idle())
+        update_due = self._detection_due(now) and (worker is None or worker.idle())
         preview_due = self._preview_shown is not False and (
             self.last_emit_time is None
             or (now - self.last_emit_time) * 1000.0 >= self.preview_frame_interval
@@ -958,6 +957,7 @@ class TimerThread(QThread):
                         + (1.0 - self.fps_alpha) * self.ups
                     )
             self.last_update_timestamp = now
+            self._take_detection_slot(now)
             if worker is not None:
                 worker.submit(frame_rgb, now)
             else:
@@ -996,6 +996,37 @@ class TimerThread(QThread):
                 self._emit_preview(display)
             else:
                 self._emit_preview(frame_rgb)
+
+    def _detection_slack_s(self) -> float:
+        """How early a frame may come and still be read for a detection: half
+        a frame (at the measured rate), at most half the detection interval."""
+        interval_s = self.update_frame_interval / 1000.0
+        return min(interval_s, 1.0 / max(self.fps, 1e-3)) / 2
+
+    def _detection_due(self, now: float) -> bool:
+        """Whether a detection is due on a frame read now. The detections are
+        due on a schedule, one every update_frame_interval, and each is read
+        from the frame closest to its time, so the rate is the one set: 15/s
+        on a 30 fps source reads every other frame, even when a frame comes a
+        little early (issue #210: waiting for the whole interval since the
+        last detection read every second or third frame, 10 to 15/s)."""
+        slot = self._detection_slot
+        if slot is None:
+            return True
+        interval_s = self.update_frame_interval / 1000.0
+        return now >= slot + interval_s - self._detection_slack_s()
+
+    def _take_detection_slot(self, now: float):
+        """A detection was read now: the next is due an interval after this
+        one's time. A detection read late (the OCR was busy, the source
+        paused) moves the schedule: the detections lost aren't made up in a
+        burst."""
+        slot = self._detection_slot
+        if slot is None:
+            self._detection_slot = now
+            return
+        interval_s = self.update_frame_interval / 1000.0
+        self._detection_slot = max(slot + interval_s, now - self._detection_slack_s())
 
     def _preview_placeholder(self, picture, now):
         """Show a picture that isn't the source's (not rotated, cropped or
