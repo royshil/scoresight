@@ -8,6 +8,10 @@ Release tags are the bare version number (for example `0.1.0`).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Detections / s on a 30 fps source.** A detection waited for the whole interval since the last one, so a frame that came a millisecond early was skipped: 15/s on a 30 fps source (a capture card, OBS's virtual camera) gave 10 to 15 readings a second. The detections are now due on a fixed schedule, each read from the frame closest to its time, so 15/s reads every other frame ([#210](https://github.com/royshil/scoresight/discussions/210)).
+
 ### Changed
 
 - **Boxes are easier to resize.** An edge or a corner now takes a press up to 8 screen pixels from it, inside the box or, for the selected box, outside it: with a trackpad, the 5 pixels inside the box were hard to hit. A small box keeps a middle to move it by, and an edge no longer jumps to the pointer when the drag starts ([#214](https://github.com/royshil/scoresight/discussions/214)).

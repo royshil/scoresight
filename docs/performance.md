@@ -21,8 +21,8 @@ Turn on **Stats** (above the picture, or **View** > **Statistics overlay**) to s
 
 | Number | What it measures | Typical value |
 |---|---|---|
-| **Frames/s** | Frames read from the source per second. ScoreSight caps this at about 33. | 25–33 for a healthy camera or stream. Lower if the source is slower or the CPU is busy |
-| **Updates/s** | How many times per second all boxes are read. | Close to your **Detections / s** setting (1–15, default **5**) |
+| **Frames/s** | Frames read from the source per second. ScoreSight caps a live source at about 33; a video file is read at its own frame rate. | 25–33 for a healthy camera or stream. Lower if the source is slower or the CPU is busy |
+| **Updates/s** | How many times per second all boxes are read. Each reading takes the frame closest to its time: on a 30 fps source, 15/s reads every other frame and 10/s every third. | Close to your **Detections / s** setting (1–15, default **5**) |
 | **Previews/s** | How often the preview picture in the viewer refreshes. | About **1**. This is intentional. With **View > Smooth preview**, up to 20 (15 for a 30 fps source) |
 
 {: .important }
