@@ -32,7 +32,7 @@ winrt-Windows.Foundation==4!10.0.28000.2957 ; sys_platform == "win32"
 winrt-Windows.Foundation.Collections==4!10.0.28000.2957 ; sys_platform == "win32"
 winrt-Windows.Globalization==4!10.0.28000.2957 ; sys_platform == "win32"
 winrt-Windows.Graphics.Imaging==4!10.0.28000.2957 ; sys_platform == "win32"
-winrt-Windows.Media.Ocr==4!10.0.28000.2957 ; sys_platform == "win32"
+winrt-Windows.Media.Ocr==4!10.0.28000.3231 ; sys_platform == "win32"
 winrt-Windows.Storage.Streams==4!10.0.28000.2957 ; sys_platform == "win32"
 
 # --- Apple Vision and Live Text through ocrmac (engines/apple_vision.py) ---
